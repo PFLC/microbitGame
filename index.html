@@ -1,0 +1,434 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#05070f">
+<title>Micro Nave · juego con micro:bit</title>
+<style>
+    :root {
+        --texto: #e8f4ff;
+        --suave: #93aec9;
+        --cian: #4be3ff;
+        --rosa: #ff5d8f;
+        --panel: rgba(12, 20, 38, 0.82);
+        --borde: rgba(90, 180, 255, 0.22);
+        --fuente: "Segoe UI", system-ui, -apple-system, Roboto, sans-serif;
+    }
+
+    * { box-sizing: border-box; }
+
+    html, body { min-height: 100%; }
+
+    body {
+        margin: 0;
+        min-height: 100vh;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        padding: 24px;
+        background:
+            radial-gradient(55vw 55vw at 12% 0%, rgba(45, 120, 255, 0.18), transparent 70%),
+            radial-gradient(50vw 50vw at 95% 95%, rgba(255, 80, 180, 0.12), transparent 70%),
+            #05070f;
+        color: var(--texto);
+        font-family: var(--fuente);
+        overflow-x: hidden;
+    }
+
+    .app {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        gap: 32px;
+        width: 100%;
+        max-width: 1060px;
+    }
+
+    .columna {
+        display: flex;
+        flex-direction: column;
+        gap: 12px;
+        width: max(210px, min(92vw, 410px, calc((100vh - 120px) * 2 / 3)));
+        width: max(210px, min(92vw, 410px, calc((100dvh - 120px) * 2 / 3)));
+        flex-shrink: 0;
+    }
+
+    .escenario {
+        position: relative;
+        width: 100%;
+        aspect-ratio: 2 / 3;
+        border-radius: 20px;
+        overflow: hidden;
+        background: #04050c;
+        container-type: size;
+        box-shadow:
+            0 30px 80px rgba(0, 0, 0, 0.65),
+            0 0 0 1px rgba(120, 200, 255, 0.18),
+            0 0 70px rgba(50, 150, 255, 0.14);
+    }
+
+    canvas {
+        display: block;
+        width: 100%;
+        height: 100%;
+    }
+
+    /* ---------- Capas de menú ---------- */
+    .capa {
+        position: absolute;
+        inset: 0;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: safe center;
+        gap: clamp(6px, 1.6cqh, 14px);
+        padding: clamp(16px, 4cqh, 26px);
+        overflow-y: auto;
+        text-align: center;
+        background:
+            radial-gradient(circle at 50% 25%, rgba(20, 55, 105, 0.72), rgba(2, 5, 12, 0.95) 70%);
+        backdrop-filter: blur(3px);
+        animation: aparecer 0.25s ease-out;
+    }
+
+    .capa.oculta { display: none; }
+
+    @keyframes aparecer {
+        from { opacity: 0; }
+        to { opacity: 1; }
+    }
+
+    .etiqueta {
+        margin: 0;
+        font-size: clamp(9px, 1.9cqh, 11px);
+        font-weight: 700;
+        letter-spacing: clamp(2px, 0.55cqh, 3.5px);
+        color: var(--cian);
+        text-transform: uppercase;
+        opacity: 0.9;
+    }
+
+    .capa h1 {
+        margin: 2px 0 4px;
+        font-size: clamp(30px, 9.5cqh, 56px);
+        line-height: 0.92;
+        letter-spacing: 2px;
+        font-weight: 900;
+        background: linear-gradient(180deg, #ffffff 10%, #6fe8ff 55%, #2b8dff 100%);
+        -webkit-background-clip: text;
+        background-clip: text;
+        color: transparent;
+        filter: drop-shadow(0 0 22px rgba(80, 210, 255, 0.45));
+    }
+
+    .capa h2 {
+        margin: 0;
+        font-size: clamp(20px, 4.5cqh, 26px);
+        font-weight: 800;
+    }
+
+    .texto {
+        margin: 0;
+        font-size: clamp(11px, 2.5cqh, 14px);
+        line-height: 1.5;
+        color: #cfe4f7;
+    }
+
+    .texto b { color: #fff; }
+
+    .pista {
+        margin: 0;
+        font-size: clamp(10px, 2.1cqh, 12px);
+        line-height: 1.45;
+        color: var(--suave);
+    }
+
+    .pista b { color: #d7ecff; }
+
+    .record {
+        margin: 0;
+        font-size: clamp(9px, 1.9cqh, 12px);
+        letter-spacing: 1.5px;
+        color: #ffd166;
+    }
+
+    .marcador {
+        margin: 0;
+        font-size: clamp(26px, 6cqh, 40px);
+        font-weight: 900;
+        color: #eaffff;
+        text-shadow: 0 0 24px rgba(80, 225, 255, 0.55);
+    }
+
+    .marcador span { font-size: clamp(34px, 8cqh, 52px); }
+
+    /* En pantallas pequeñas quitamos lo prescindible */
+    @container (max-height: 430px) {
+        .capa .pista,
+        .capa .record { display: none; }
+        .capa h1 { font-size: 34px; }
+        .capa h2 { font-size: 22px; }
+        .capa .texto { font-size: 11px; }
+    }
+
+    /* ---------- Botones ---------- */
+    .boton {
+        appearance: none;
+        font-family: inherit;
+        font-size: 15px;
+        font-weight: 700;
+        letter-spacing: 0.4px;
+        color: #eaffff;
+        padding: 12px 30px;
+        border-radius: 14px;
+        border: 1px solid rgba(90, 220, 255, 0.55);
+        background: linear-gradient(180deg, rgba(60, 210, 255, 0.28), rgba(25, 110, 220, 0.22));
+        box-shadow: 0 0 26px rgba(60, 200, 255, 0.18), inset 0 1px 0 rgba(255, 255, 255, 0.18);
+        cursor: pointer;
+        transition: transform 0.12s ease, box-shadow 0.12s ease, background 0.12s ease;
+    }
+
+    .boton:hover {
+        transform: translateY(-1px);
+        box-shadow: 0 0 34px rgba(60, 220, 255, 0.38), inset 0 1px 0 rgba(255, 255, 255, 0.22);
+    }
+
+    .boton:active { transform: translateY(1px); }
+
+    .boton.secundario {
+        background: rgba(255, 255, 255, 0.04);
+        border-color: rgba(160, 200, 235, 0.28);
+        box-shadow: none;
+        color: #c8dcee;
+        font-weight: 600;
+        font-size: 14px;
+        padding: 10px 24px;
+    }
+
+    /* ---------- Barra de conexión ---------- */
+    .barra {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        padding: 9px 12px;
+        border-radius: 14px;
+        background: var(--panel);
+        border: 1px solid var(--borde);
+        font-size: 12.5px;
+        min-height: 48px;
+    }
+
+    .piloto {
+        width: 9px;
+        height: 9px;
+        border-radius: 50%;
+        background: #55657e;
+        flex-shrink: 0;
+        transition: background 0.2s, box-shadow 0.2s;
+    }
+
+    .piloto.ok {
+        background: #4bffa5;
+        box-shadow: 0 0 10px #4bffa5;
+    }
+
+    .piloto.aviso {
+        background: #ffb84b;
+        box-shadow: 0 0 10px #ffb84b;
+    }
+
+    .barra .estado {
+        flex: 1;
+        color: var(--suave);
+        line-height: 1.3;
+    }
+
+    .boton-barra {
+        appearance: none;
+        font-family: inherit;
+        font-size: 12px;
+        font-weight: 700;
+        color: #d9f6ff;
+        background: rgba(70, 200, 255, 0.12);
+        border: 1px solid rgba(90, 210, 255, 0.4);
+        border-radius: 9px;
+        padding: 7px 12px;
+        cursor: pointer;
+        white-space: nowrap;
+        transition: background 0.15s;
+    }
+
+    .boton-barra:hover { background: rgba(70, 200, 255, 0.24); }
+
+    #btn-sonido {
+        appearance: none;
+        font-size: 16px;
+        background: transparent;
+        border: 0;
+        cursor: pointer;
+        padding: 2px 4px;
+        line-height: 1;
+        border-radius: 8px;
+    }
+
+    #btn-sonido:hover { background: rgba(255, 255, 255, 0.07); }
+
+    /* ---------- Panel de ayuda ---------- */
+    .ayuda {
+        display: flex;
+        flex-direction: column;
+        gap: 14px;
+        width: 300px;
+        flex-shrink: 0;
+    }
+
+    .tarjeta {
+        background: var(--panel);
+        border: 1px solid var(--borde);
+        border-radius: 16px;
+        padding: 16px 18px;
+        font-size: 13px;
+        line-height: 1.55;
+        color: #c3d9ec;
+        box-shadow: 0 16px 44px rgba(0, 0, 0, 0.35);
+    }
+
+    .tarjeta h3 {
+        margin: 0 0 10px;
+        font-size: 13px;
+        letter-spacing: 1.6px;
+        text-transform: uppercase;
+        color: #eaf8ff;
+    }
+
+    .tarjeta ul, .tarjeta ol {
+        margin: 0;
+        padding-left: 19px;
+    }
+
+    .tarjeta li { margin-bottom: 5px; }
+    .tarjeta li:last-child { margin-bottom: 0; }
+
+    .tarjeta b { color: #ffffff; }
+
+    .tarjeta code {
+        font-size: 11.5px;
+        background: rgba(90, 190, 255, 0.12);
+        border: 1px solid rgba(90, 190, 255, 0.18);
+        border-radius: 5px;
+        padding: 1px 5px;
+        color: #9fe9ff;
+    }
+
+    .nota {
+        margin: 10px 0 0;
+        padding-top: 10px;
+        border-top: 1px dashed rgba(120, 170, 210, 0.25);
+        font-size: 12px;
+        color: var(--suave);
+    }
+
+    .nota b { color: #d9ecff; }
+
+    /* ---------- Responsive ---------- */
+    @media (max-width: 940px) {
+        body { align-items: flex-start; }
+        .app { flex-direction: column; gap: 20px; }
+        .columna { width: max(210px, min(92vw, 410px, calc((100dvh - 120px) * 2 / 3))); }
+        .ayuda { width: min(92vw, 410px); }
+    }
+</style>
+</head>
+<body>
+<main class="app">
+    <div class="columna">
+        <div class="escenario">
+            <canvas id="juego" width="480" height="720" aria-label="Juego Micro Nave"></canvas>
+
+            <!-- Pantalla de inicio -->
+            <div class="capa" id="capa-inicio">
+                <p class="etiqueta">Juego con micro:bit</p>
+                <h1>MICRO<br>NAVE</h1>
+                <p class="texto">
+                    Inclina la placa para moverte.<br>
+                    <b>A</b> dispara · <b>B</b> onda de choque.
+                </p>
+                <button class="boton" id="btn-empezar">▶ Empezar</button>
+                <p class="pista">
+                    Conecta la micro:bit abajo y pulsa <b>A</b>.<br>
+                    También funciona con el teclado.
+                </p>
+                <p class="record">RÉCORD <span id="record-inicio">0</span></p>
+            </div>
+
+            <!-- Pausa -->
+            <div class="capa oculta" id="capa-pausa">
+                <p class="etiqueta">Pausa</p>
+                <h2>Respira…</h2>
+                <button class="boton" id="btn-continuar">Continuar</button>
+                <button class="boton secundario" id="btn-reiniciar">Reiniciar partida</button>
+            </div>
+
+            <!-- Final -->
+            <div class="capa oculta" id="capa-final">
+                <p class="etiqueta">Fin del juego</p>
+                <h2>¡Buena partida!</h2>
+                <p class="marcador"><span id="puntos-final">0</span> puntos</p>
+                <p class="pista">Récord: <span id="record-final">0</span></p>
+                <button class="boton" id="btn-otra">Jugar otra vez</button>
+                <p class="pista">Pulsa <b>A</b> en la micro:bit para repetir</p>
+            </div>
+        </div>
+
+        <div class="barra">
+            <span class="piloto" id="piloto"></span>
+            <span class="estado" id="estado">micro:bit desconectada</span>
+            <button class="boton-barra" id="btn-conectar">Conectar</button>
+            <button id="btn-sonido" title="Activar o silenciar el sonido" aria-label="Sonido">🔊</button>
+        </div>
+    </div>
+
+    <aside class="ayuda">
+        <section class="tarjeta">
+            <h3>🎮 Controles</h3>
+            <ul>
+                <li><b>Inclinar</b> la micro:bit → mover la nave</li>
+                <li><b>Botón A</b> → disparar</li>
+                <li><b>Botón B</b> → onda de choque</li>
+            </ul>
+            <p class="nota">
+                Sin micro:bit: <b>flechas</b> o <b>WASD</b> para moverte,
+                <b>espacio</b> o <b>J</b> para disparar y <b>K</b> para la onda.
+                <b>P</b> pausa.
+            </p>
+        </section>
+
+        <section class="tarjeta">
+            <h3>🔌 Conectar la micro:bit</h3>
+            <ol>
+                <li>Abre <b>makecode.microbit.org</b>, pega <code>microbit_juego.js</code> en la pestaña JavaScript y descarga el programa.</li>
+                <li>Conecta la micro:bit por USB.</li>
+                <li>Abre este juego en <b>Chrome</b> o <b>Edge</b>.</li>
+                <li>Pulsa <b>Conectar</b> y elige el puerto de la micro:bit.</li>
+            </ol>
+            <p class="nota">
+                ¿No aparece el puerto? Cierra otros programas que usen la micro:bit
+                (MakeCode, editor de Python, monitor serie…).
+            </p>
+        </section>
+
+        <section class="tarjeta">
+            <h3>💡 Trucos</h3>
+            <p>
+                Encadena impactos para subir el <b>combo</b> (hasta x5).
+                Las estrellas doradas dan <b>+1 onda de choque</b>.
+                Cada 15 segundos sube el nivel y caen más meteoros.
+            </p>
+        </section>
+    </aside>
+</main>
+
+<script src="juego.js"></script>
+</body>
+</html>
