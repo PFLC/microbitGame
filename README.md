@@ -1,3 +1,7 @@
+<img width="622" height="563" alt="image" src="https://github.com/user-attachments/assets/ca0b647c-21de-432a-a2f4-6a34b056bc6c" />
+
+
+
 # 🚀 Micro Nave · juego en JavaScript + micro:bit
 
 Un juego arcade sencillo y adictivo: tu nave esquiva y destruye meteoros.
